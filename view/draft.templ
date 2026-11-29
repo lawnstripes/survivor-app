@@ -34,7 +34,7 @@ templ DraftBoardView(board models.DraftBoard, currentUser models.User) {
 		<!-- Top Header & Admin Quick Controls -->
 		<div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
 			<div class="flex flex-wrap items-center gap-3">
-				<h1 class="text-3xl font-bold">Live War Room: { board.Season.Title }</h1>
+				<h1 class="text-3xl font-bold">Draft Room: { board.Season.Title }</h1>
 				switch board.State.Status {
 					case models.DraftStatusLive:
 						<span class="badge badge-error animate-pulse font-bold gap-1.5 py-3 px-3">
@@ -56,7 +56,7 @@ templ DraftBoardView(board models.DraftBoard, currentUser models.User) {
 					if board.State.Status == models.DraftStatusSetup {
 						<button
 							hx-post="/admin/draft/status"
-							hx-vals='{"status":"live","source":"warroom"}'
+							hx-vals='{"status":"live","source":"draft"}'
 							hx-swap="none"
 							disabled?={ len(board.Order) == 0 }
 							class="btn btn-success btn-xs">
@@ -66,7 +66,7 @@ templ DraftBoardView(board models.DraftBoard, currentUser models.User) {
 					if board.State.Status == models.DraftStatusLive {
 						<button
 							hx-post="/admin/draft/status"
-							hx-vals='{"status":"paused","source":"warroom"}'
+							hx-vals='{"status":"paused","source":"draft"}'
 							hx-swap="none"
 							class="btn btn-warning btn-xs">
 							Pause
@@ -75,7 +75,7 @@ templ DraftBoardView(board models.DraftBoard, currentUser models.User) {
 					if board.State.Status == models.DraftStatusPaused {
 						<button
 							hx-post="/admin/draft/status"
-							hx-vals='{"status":"live","source":"warroom"}'
+							hx-vals='{"status":"live","source":"draft"}'
 							hx-swap="none"
 							class="btn btn-success btn-xs">
 							Resume
@@ -84,7 +84,7 @@ templ DraftBoardView(board models.DraftBoard, currentUser models.User) {
 					if len(board.Picks) > 0 {
 						<button
 							hx-post="/admin/draft/undo"
-							hx-vals='{"source":"warroom"}'
+							hx-vals='{"source":"draft"}'
 							hx-swap="none"
 							hx-confirm="Undo the last pick?"
 							class="btn btn-secondary btn-xs">
@@ -183,11 +183,11 @@ templ DraftBoardView(board models.DraftBoard, currentUser models.User) {
 			</div>
 		}
 
-		<!-- Horizontal Snake Pick Ticker -->
+		<!-- Horizontal History Ticker -->
 		if len(board.Order) > 0 {
 			<div class="card bg-base-100 shadow p-4">
 				<div class="flex items-center justify-between mb-2">
-					<h3 class="text-xs font-bold uppercase tracking-wider text-base-content/60">Snake Pick Ticker</h3>
+					<h3 class="text-xs font-bold uppercase tracking-wider text-base-content/60">Pick History</h3>
 					<span class="text-xs text-base-content/60">{ fmt.Sprint(len(board.Picks)) } / { fmt.Sprint(board.TotalPicks()) } Picks Made</span>
 				</div>
 				<div class="flex gap-2 overflow-x-auto pb-2">

@@ -577,7 +577,7 @@ func (h *Handler) HandleAdminDraftStatus(w http.ResponseWriter, r *http.Request)
 	}
 
 	h.Broker.Notify("update")
-	if r.FormValue("source") == "warroom" {
+	if r.FormValue("source") == "draft" {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
@@ -746,7 +746,7 @@ func (h *Handler) HandleAdminDraftUndo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.Broker.Notify("update")
-	if r.FormValue("source") == "warroom" {
+	if r.FormValue("source") == "draft" {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}

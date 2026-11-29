@@ -30,7 +30,7 @@ func (h *Handler) HandleDraftRoom(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	view.Layout("Live War Room", draftComponent, *h.AppData, currentUser, r.URL.Path).Render(r.Context(), w)
+	view.Layout("Live Draft", draftComponent, *h.AppData, currentUser, r.URL.Path).Render(r.Context(), w)
 }
 
 func (h *Handler) HandleDraftBoard(w http.ResponseWriter, r *http.Request) {

@@ -271,7 +271,18 @@ func (h *Handler) HandleAdminContestantCreate(w http.ResponseWriter, r *http.Req
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	view.AdminContestantsTable(seasonID, contestants).Render(r.Context(), w)
+	season, _ := h.Store.GetSeasonByID(seasonID)
+	view.AdminContestantsTable(season, contestants).Render(r.Context(), w)
+}
+
+func (h *Handler) renderAdminContestantRow(w http.ResponseWriter, r *http.Request, contestant models.Contestant) {
+	season, err := h.Store.GetSeasonByID(contestant.SeasonID)
+	if err != nil {
+		season = models.Season{ID: contestant.SeasonID, Episodes: 14}
+	}
+	contestants, _ := h.Store.GetContestantsBySeasonID(contestant.SeasonID)
+	totalEps, defaultEp := view.InferEpisodeBounds(season, contestants)
+	view.AdminContestantRow(contestant, totalEps, defaultEp).Render(r.Context(), w)
 }
 
 func (h *Handler) HandleAdminContestantGet(w http.ResponseWriter, r *http.Request) {
@@ -289,7 +300,44 @@ func (h *Handler) HandleAdminContestantGet(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	view.AdminContestantRow(contestant).Render(r.Context(), w)
+	h.renderAdminContestantRow(w, r, contestant)
+}
+
+func (h *Handler) HandleAdminContestantEliminate(w http.ResponseWriter, r *http.Request) {
+	idStr := chi.URLParam(r, "id")
+	contestantID, err := strconv.Atoi(idStr)
+	if err != nil {
+		http.Error(w, "Invalid contestant ID", http.StatusBadRequest)
+		return
+	}
+
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Invalid form data", http.StatusBadRequest)
+		return
+	}
+
+	elimEp, err := strconv.Atoi(r.FormValue("elimination_episode"))
+	if err != nil {
+		http.Error(w, "Invalid episode number", http.StatusBadRequest)
+		return
+	}
+	if elimEp <= 0 {
+		elimEp = -1
+	}
+
+	contestant, err := h.Store.GetContestantByID(contestantID)
+	if err != nil {
+		http.Error(w, "Contestant not found", http.StatusNotFound)
+		return
+	}
+
+	contestant.EliminationEpisode = elimEp
+	if err := h.Store.UpdateContestant(&contestant); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	h.renderAdminContestantRow(w, r, contestant)
 }
 
 func (h *Handler) HandleAdminContestantEditGet(w http.ResponseWriter, r *http.Request) {
@@ -414,7 +462,8 @@ func (h *Handler) HandleAdminContestantBulkCreate(w http.ResponseWriter, r *http
 		return
 	}
 
-	view.AdminContestantsTable(seasonID, contestants).Render(r.Context(), w)
+	season, _ := h.Store.GetSeasonByID(seasonID)
+	view.AdminContestantsTable(season, contestants).Render(r.Context(), w)
 }
 
 func (h *Handler) HandleAdminSettingsGet(w http.ResponseWriter, r *http.Request) {

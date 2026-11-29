@@ -210,7 +210,7 @@ templ AdminContestants(season models.Season, contestants []models.Contestant, cu
 		<div class="lg:col-span-2">
 			<h2 class="text-xl font-bold mb-4">Existing Contestants</h2>
 			<div id="contestants-table" class="overflow-x-auto">
-				@AdminContestantsTable(season.ID, contestants)
+				@AdminContestantsTable(season, contestants)
 			</div>
 		</div>
 		<div>
@@ -225,28 +225,50 @@ templ AdminContestants(season models.Season, contestants []models.Contestant, cu
 	</div>
 }
 
+func InferEpisodeBounds(season models.Season, contestants []models.Contestant) (totalEpisodes int, defaultEpisode int) {
+	totalEpisodes = season.Episodes
+	if totalEpisodes <= 0 {
+		totalEpisodes = 14
+	}
+	maxElim := 0
+	for _, c := range contestants {
+		if c.EliminationEpisode > maxElim {
+			maxElim = c.EliminationEpisode
+		}
+	}
+	if maxElim <= 0 {
+		defaultEpisode = 1
+	} else {
+		defaultEpisode = maxElim + 1
+		if defaultEpisode > totalEpisodes {
+			defaultEpisode = totalEpisodes
+		}
+	}
+	return totalEpisodes, defaultEpisode
+}
 
-
-templ AdminContestantsTable(seasonID int, contestants []models.Contestant) {
+templ AdminContestantsTable(season models.Season, contestants []models.Contestant) {
+	{{ totalEps, defaultEp := InferEpisodeBounds(season, contestants) }}
 	<table class="table table-zebra bg-base-100 shadow">
 		<thead>
 			<tr>
 				<th>Name</th>
 				<th>Known By</th>
 				<th>Owner</th>
+				<th>Status</th>
 				<th>Image</th>
 				<th></th>
 			</tr>
 		</thead>
 		<tbody>
 			for _, c := range contestants {
-				@AdminContestantRow(c)
+				@AdminContestantRow(c, totalEps, defaultEp)
 			}
 		</tbody>
 	</table>
 }
 
-templ AdminContestantRow(contestant models.Contestant) {
+templ AdminContestantRow(contestant models.Contestant, totalEpisodes int, defaultEpisode int) {
 	<tr id={ fmt.Sprintf("contestant-row-%d", contestant.ID) }>
 		<td class="font-bold">
 			<span>{ contestant.Name }</span>
@@ -256,6 +278,45 @@ templ AdminContestantRow(contestant models.Contestant) {
 		</td>
 		<td>{ contestant.KnownBy }</td>
 		<td>{ contestant.DraftedBy }</td>
+		<td>
+			if contestant.EliminationEpisode > 0 {
+				<div class="flex items-center gap-1.5">
+					<span class="badge badge-error badge-outline badge-sm font-semibold">
+						Out: Ep { fmt.Sprint(contestant.EliminationEpisode) }
+					</span>
+					<button
+						type="button"
+						hx-post={ fmt.Sprintf("/admin/contestants/%d/eliminate", contestant.ID) }
+						hx-vals='{"elimination_episode":"-1"}'
+						hx-target={ fmt.Sprintf("#contestant-row-%d", contestant.ID) }
+						hx-swap="outerHTML"
+						class="btn btn-ghost btn-xs px-1.5"
+						title="Restore to Active">
+						&#8617;
+					</button>
+				</div>
+			} else {
+				<form
+					hx-post={ fmt.Sprintf("/admin/contestants/%d/eliminate", contestant.ID) }
+					hx-target={ fmt.Sprintf("#contestant-row-%d", contestant.ID) }
+					hx-swap="outerHTML"
+					class="join">
+					<select name="elimination_episode" class="select select-bordered select-xs join-item">
+						for ep := 1; ep <= totalEpisodes; ep++ {
+							<option value={ fmt.Sprint(ep) } selected?={ ep == defaultEpisode }>
+								Ep { fmt.Sprint(ep) }
+							</option>
+						}
+					</select>
+					<button
+						type="submit"
+						class="btn btn-error btn-outline btn-xs join-item"
+						title="Snuff Torch (Vote Out)">
+						🔥
+					</button>
+				</form>
+			}
+		</td>
 		<td>
 			<div class="avatar">
 				<div class="w-12 h-12 rounded-full">
@@ -277,7 +338,7 @@ templ AdminContestantRow(contestant models.Contestant) {
 
 templ AdminContestantEditForm(contestant models.Contestant, users []models.User) {
 	<tr id={ fmt.Sprintf("contestant-row-%d", contestant.ID) }>
-		<td colspan="5">
+		<td colspan="6">
 			<form
 				hx-put={ fmt.Sprintf("/admin/contestants/%d", contestant.ID) }
 				hx-target={ fmt.Sprintf("#contestant-row-%d", contestant.ID) }

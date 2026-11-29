@@ -96,6 +96,7 @@ func (h *Handler) Routes() chi.Router {
 		r.Get("/admin/contestants/{id}", h.HandleAdminContestantGet)
 		r.Get("/admin/contestants/{id}/edit", h.HandleAdminContestantEditGet)
 		r.Put("/admin/contestants/{id}", h.HandleAdminContestantUpdate)
+		r.Post("/admin/contestants/{id}/eliminate", h.HandleAdminContestantEliminate)
 		r.Get("/admin/settings", h.HandleAdminSettingsGet)
 		r.Put("/admin/settings", h.HandleAdminSettingsUpdate)
 		r.Get("/admin/draft", h.HandleAdminDraftGet)

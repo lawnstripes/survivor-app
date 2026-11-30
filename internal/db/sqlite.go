@@ -506,3 +506,172 @@ func (s *SqliteStore) GetDraftBoard(seasonID int) (models.DraftBoard, error) {
 
 	return board, nil
 }
+
+func (s *SqliteStore) EnqueueBenchClaim(seasonID, userID, eliminatedContestantID, eliminationEpisode int) error {
+	var existingID int
+	err := s.db.Get(
+		&existingID,
+		"SELECT id FROM bench_claims WHERE eliminated_contestant_id = ? AND status = ?",
+		eliminatedContestantID, models.BenchClaimStatusPending,
+	)
+	if err == nil {
+		_, err = s.db.Exec(
+			"UPDATE bench_claims SET user_id = ?, elimination_episode = ? WHERE id = ?",
+			userID, eliminationEpisode, existingID,
+		)
+		return err
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+
+	var availableBenchCount int
+	if err := s.db.Get(
+		&availableBenchCount,
+		"SELECT COUNT(*) FROM contestants WHERE season_id = ? AND owner_id IS NULL AND (elimination_episode IS NULL OR elimination_episode <= 0)",
+		seasonID,
+	); err != nil {
+		return err
+	}
+	if availableBenchCount == 0 {
+		return nil
+	}
+
+	_, err = s.db.Exec(
+		`INSERT INTO bench_claims (season_id, user_id, eliminated_contestant_id, elimination_episode, status)
+		 VALUES (?, ?, ?, ?, ?)`,
+		seasonID, userID, eliminatedContestantID, eliminationEpisode, models.BenchClaimStatusPending,
+	)
+	return err
+}
+
+func (s *SqliteStore) RemovePendingBenchClaimByContestant(contestantID int) error {
+	_, err := s.db.Exec(
+		"DELETE FROM bench_claims WHERE eliminated_contestant_id = ? AND status = ?",
+		contestantID, models.BenchClaimStatusPending,
+	)
+	return err
+}
+
+func (s *SqliteStore) GetPendingBenchClaims(seasonID int) ([]models.BenchClaim, error) {
+	var claims []models.BenchClaim
+	query := `
+		SELECT
+			bc.id,
+			bc.season_id,
+			bc.user_id,
+			bc.eliminated_contestant_id,
+			bc.elimination_episode,
+			bc.claimed_contestant_id,
+			bc.status,
+			bc.created_at,
+			u.name AS user_name,
+			u.slug AS user_slug,
+			c.name AS eliminated_contestant_name,
+			COALESCE(NULLIF(c.known_by, ''), c.name) AS eliminated_contestant_known_by
+		FROM bench_claims bc
+		JOIN users u ON bc.user_id = u.id
+		JOIN contestants c ON bc.eliminated_contestant_id = c.id
+		WHERE bc.season_id = ? AND bc.status = ?
+		ORDER BY bc.id ASC
+	`
+	err := s.db.Select(&claims, query, seasonID, models.BenchClaimStatusPending)
+	return claims, err
+}
+
+func (s *SqliteStore) GetBenchWaiverState(seasonID int) (models.BenchWaiverState, error) {
+	state := models.BenchWaiverState{SeasonID: seasonID}
+
+	claims, err := s.GetPendingBenchClaims(seasonID)
+	if err != nil {
+		return state, err
+	}
+	state.PendingClaims = claims
+
+	contestants, err := s.GetContestantsBySeasonID(seasonID)
+	if err != nil {
+		return state, err
+	}
+	for _, c := range contestants {
+		if c.OwnerID == nil && c.EliminationEpisode <= 0 {
+			state.AvailableBench = append(state.AvailableBench, c)
+		}
+	}
+
+	return state, nil
+}
+
+func (s *SqliteStore) ClaimBenchContestant(seasonID, benchContestantID int) error {
+	tx, err := s.db.Beginx()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var claim models.BenchClaim
+	err = tx.Get(
+		&claim,
+		`SELECT id, season_id, user_id, eliminated_contestant_id, elimination_episode, status
+		 FROM bench_claims
+		 WHERE season_id = ? AND status = ?
+		 ORDER BY id ASC LIMIT 1`,
+		seasonID, models.BenchClaimStatusPending,
+	)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return errors.New("no pending bench claims available")
+		}
+		return err
+	}
+
+	var benchContestant struct {
+		OwnerID            *int `db:"owner_id"`
+		EliminationEpisode int  `db:"elimination_episode"`
+	}
+	if err := tx.Get(
+		&benchContestant,
+		"SELECT owner_id, elimination_episode FROM contestants WHERE id = ? AND season_id = ?",
+		benchContestantID, seasonID,
+	); err != nil {
+		return fmt.Errorf("bench contestant not found: %w", err)
+	}
+	if benchContestant.OwnerID != nil {
+		return errors.New("contestant is already on a team")
+	}
+	if benchContestant.EliminationEpisode > 0 {
+		return errors.New("contestant has already been eliminated")
+	}
+
+	addedEpisode := claim.EliminationEpisode + 1
+	if addedEpisode < 2 {
+		addedEpisode = 2
+	}
+
+	if _, err := tx.Exec(
+		"UPDATE contestants SET owner_id = ?, added_episode = ? WHERE id = ? AND season_id = ?",
+		claim.UserID, addedEpisode, benchContestantID, seasonID,
+	); err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(
+		"UPDATE bench_claims SET status = ?, claimed_contestant_id = ? WHERE id = ?",
+		models.BenchClaimStatusCompleted, benchContestantID, claim.ID,
+	); err != nil {
+		return err
+	}
+
+	var remainingBench int
+	if err := tx.Get(
+		&remainingBench,
+		"SELECT COUNT(*) FROM contestants WHERE season_id = ? AND owner_id IS NULL AND (elimination_episode IS NULL OR elimination_episode <= 0)",
+		seasonID,
+	); err == nil && remainingBench == 0 {
+		_, _ = tx.Exec(
+			"DELETE FROM bench_claims WHERE season_id = ? AND status = ?",
+			seasonID, models.BenchClaimStatusPending,
+		)
+	}
+
+	return tx.Commit()
+}

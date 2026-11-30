@@ -109,4 +109,60 @@ func TestSqliteDraftLifecycle(t *testing.T) {
 	if undoneState.CurrentPick != 4 || undoneState.Status != models.DraftStatusLive {
 		t.Errorf("expected pick 4 and status live after undo, got pick=%d status=%s", undoneState.CurrentPick, undoneState.Status)
 	}
+
+	// Complete the 4th pick again so we have 4 drafted contestants and remaining bench contestants
+	board, _ = store.GetDraftBoard(seasonID)
+	onClock, _ := board.OnTheClock()
+	_, err = store.MakeDraftPick(seasonID, 4, board.CurrentRound(), onClock.ID, board.AvailableContestants[0].ID, board.TotalPicks())
+	if err != nil {
+		t.Fatalf("MakeDraftPick 4 failed: %v", err)
+	}
+
+	// Test Sit-Out Bench Waiver Queue in chronological elimination order:
+	// Eliminate User0's contestant first in Ep 1, then User1's contestant second in Ep 1
+	board, _ = store.GetDraftBoard(seasonID)
+	user0ID := twoUsers[0]
+	user1ID := twoUsers[1]
+	elim0 := board.DraftedByUser[user0ID][0]
+	elim1 := board.DraftedByUser[user1ID][0]
+
+	if err := store.EnqueueBenchClaim(seasonID, user0ID, elim0.ID, 1); err != nil {
+		t.Fatalf("EnqueueBenchClaim 1 failed: %v", err)
+	}
+	if err := store.EnqueueBenchClaim(seasonID, user1ID, elim1.ID, 1); err != nil {
+		t.Fatalf("EnqueueBenchClaim 2 failed: %v", err)
+	}
+
+	waiver, err := store.GetBenchWaiverState(seasonID)
+	if err != nil {
+		t.Fatalf("GetBenchWaiverState failed: %v", err)
+	}
+	if len(waiver.PendingClaims) != 2 {
+		t.Fatalf("expected 2 pending bench claims, got %d", len(waiver.PendingClaims))
+	}
+	firstClaim, ok := waiver.CurrentClaim()
+	if !ok || firstClaim.UserID != user0ID {
+		t.Fatalf("expected user0 (%d) to have priority #1 in bench claim queue, got %d", user0ID, firstClaim.UserID)
+	}
+
+	// User0 claims the first available bench contestant
+	benchPick := waiver.AvailableBench[0]
+	if err := store.ClaimBenchContestant(seasonID, benchPick.ID); err != nil {
+		t.Fatalf("ClaimBenchContestant failed: %v", err)
+	}
+
+	claimed, err := store.GetContestantByID(benchPick.ID)
+	if err != nil {
+		t.Fatalf("GetContestantByID failed: %v", err)
+	}
+	if claimed.OwnerID == nil || *claimed.OwnerID != user0ID || claimed.AddedEpisode != 2 {
+		t.Errorf("expected claimed contestant to belong to user0 with AddedEpisode=2, got owner=%v addedEp=%d", claimed.OwnerID, claimed.AddedEpisode)
+	}
+
+	// Verify User1 is now #1 in the bench claim queue
+	waiver, _ = store.GetBenchWaiverState(seasonID)
+	secondClaim, ok := waiver.CurrentClaim()
+	if !ok || secondClaim.UserID != user1ID {
+		t.Fatalf("expected user1 (%d) to advance to #1 in bench claim queue, got %v", user1ID, secondClaim)
+	}
 }

@@ -50,7 +50,6 @@ func (b *Broker) Stream(w http.ResponseWriter, r *http.Request) {
 	for {
 		select {
 		case msg := <-messageChan:
-			log.Printf("sent %s", msg)
 			fmt.Fprintf(w, "event: %s\ndata: %s\n\n", msg, msg)
 			w.(http.Flusher).Flush()
 		case <-r.Context().Done():

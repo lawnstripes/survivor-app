@@ -78,6 +78,7 @@ func (h *Handler) Routes() chi.Router {
 	r.Get("/draft", h.HandleDraftRoom)
 	r.Get("/draft/board", h.HandleDraftBoard)
 	r.Post("/draft/{id}", h.HandleDraftContestant)
+	r.Post("/bench/claim/{id}", h.HandleBenchClaim)
 
 	r.Get("/events", h.Broker.Stream)
 	r.Get("/contestant-grid", h.HandleContestantGrid)
@@ -134,17 +135,55 @@ func (h *Handler) HandleHome(w http.ResponseWriter, r *http.Request) {
 		displayMode = "avatar"
 	}
 
+	currentUser, _ := r.Context().Value(userKey).(models.User)
+	waiverState, _ := h.Store.GetBenchWaiverState(selectedSeason.ID)
+
 	timelineRows := BuildTimelineData(users, contestants)
-	indexComponent := view.SeasonView(selectedSeason, timelineRows, displayMode)
+	indexComponent := view.SeasonView(selectedSeason, timelineRows, displayMode, waiverState, currentUser)
 
 	if r.Header.Get("HX-Request") == "true" {
 		indexComponent.Render(r.Context(), w)
 		return
 	}
 
-	currentUser, _ := r.Context().Value(userKey).(models.User)
-
 	view.Layout("Survivor Standings", indexComponent, pageData, currentUser, r.URL.Path).Render(r.Context(), w)
+}
+
+func (h *Handler) HandleBenchClaim(w http.ResponseWriter, r *http.Request) {
+	currentUser, ok := r.Context().Value(userKey).(models.User)
+	if !ok || currentUser.ID == 0 {
+		w.Header().Set("HX-Reswap", "none")
+		http.Error(w, "You must be logged in to claim from the Sit-Out Bench", http.StatusUnauthorized)
+		return
+	}
+
+	contestantID, err := strconv.Atoi(chi.URLParam(r, "id"))
+	if err != nil {
+		w.Header().Set("HX-Reswap", "none")
+		http.Error(w, "Invalid contestant ID", http.StatusBadRequest)
+		return
+	}
+
+	pageData := h.pageDataForRequest(r)
+	seasonID := pageData.CurrentSeason.ID
+
+	waiverState, err := h.Store.GetBenchWaiverState(seasonID)
+	if err != nil {
+		w.Header().Set("HX-Reswap", "none")
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	if !waiverState.CanUserClaim(currentUser) {
+		h.HandleHome(w, r)
+		return
+	}
+
+	if err := h.Store.ClaimBenchContestant(seasonID, contestantID); err != nil {
+		log.Printf("ClaimBenchContestant error: %v", err)
+	}
+
+	h.HandleHome(w, r)
 }
 
 func (h *Handler) HandleUserProfile(w http.ResponseWriter, r *http.Request) {

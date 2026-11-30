@@ -52,4 +52,11 @@ type Store interface {
 	UndoLastDraftPick(seasonID int) (models.DraftState, error)
 	ResetDraft(seasonID int) error
 	GetDraftBoard(seasonID int) (models.DraftBoard, error)
+
+	// Sit-Out Bench waiver claim methods
+	EnqueueBenchClaim(seasonID, userID, eliminatedContestantID, eliminationEpisode int) error
+	RemovePendingBenchClaimByContestant(contestantID int) error
+	GetPendingBenchClaims(seasonID int) ([]models.BenchClaim, error)
+	GetBenchWaiverState(seasonID int) (models.BenchWaiverState, error)
+	ClaimBenchContestant(seasonID, benchContestantID int) error
 }

@@ -337,6 +337,12 @@ func (h *Handler) HandleAdminContestantEliminate(w http.ResponseWriter, r *http.
 		return
 	}
 
+	if elimEp > 0 && contestant.OwnerID != nil {
+		_ = h.Store.EnqueueBenchClaim(contestant.SeasonID, *contestant.OwnerID, contestant.ID, elimEp)
+	} else {
+		_ = h.Store.RemovePendingBenchClaimByContestant(contestant.ID)
+	}
+
 	h.renderAdminContestantRow(w, r, contestant)
 }
 
@@ -384,6 +390,7 @@ func (h *Handler) HandleAdminContestantUpdate(w http.ResponseWriter, r *http.Req
 	addedEp, _ := strconv.Atoi(r.FormValue("added_episode"))
 	isWinner := r.FormValue("is_winner") == "on"
 
+	existing, _ := h.Store.GetContestantByID(id)
 	ownerID := ptrAtoi(r.FormValue("owner_id"))
 	err = h.Store.UpdateContestant(&models.Contestant{
 		ID:                 id,
@@ -398,6 +405,14 @@ func (h *Handler) HandleAdminContestantUpdate(w http.ResponseWriter, r *http.Req
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
+	}
+
+	if elimEp > 0 && ownerID != nil && existing.SeasonID != 0 {
+		if existing.EliminationEpisode <= 0 {
+			_ = h.Store.EnqueueBenchClaim(existing.SeasonID, *ownerID, id, elimEp)
+		}
+	} else if elimEp <= 0 || ownerID == nil {
+		_ = h.Store.RemovePendingBenchClaimByContestant(id)
 	}
 
 	h.HandleAdminContestantGet(w, r)

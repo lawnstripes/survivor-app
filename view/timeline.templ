@@ -5,8 +5,19 @@ import (
     "fmt"
 )
 
-templ SeasonView(season models.Season, rows []models.TimelineRow, displayMode string) {
+script openBenchConfirmModal(contestantID int) {
+    const dialog = document.getElementById("confirm-bench-" + contestantID);
+    if (dialog) {
+        dialog.showModal();
+    }
+}
+
+templ SeasonView(season models.Season, rows []models.TimelineRow, displayMode string, waiverState models.BenchWaiverState, currentUser models.User) {
     @SeasonHeader(season)
+
+    if waiverState.HasActiveWaiver() {
+        @BenchWaiverBanner(season, waiverState, currentUser, displayMode)
+    }
     
     <div class="flex justify-end mb-4">
         <div class="join">
@@ -31,6 +42,123 @@ templ SeasonView(season models.Season, rows []models.TimelineRow, displayMode st
         @EliminationTimelineTable(rows, season)
     } else {
         @EliminationTimeline(rows, season)
+    }
+}
+
+templ BenchWaiverBanner(season models.Season, waiverState models.BenchWaiverState, currentUser models.User, displayMode string) {
+    if currentClaim, ok := waiverState.CurrentClaim(); ok {
+        <div class={
+            "card bg-base-100 shadow-xl border-2 mb-6",
+            templ.KV("border-primary ring-2 ring-primary/20", currentUser.ID == currentClaim.UserID),
+            templ.KV("border-warning/50", currentUser.ID != currentClaim.UserID),
+        }>
+            <div class="card-body p-5 space-y-4">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-base-200 flex items-center justify-center text-2xl shrink-0">
+                            🪑
+                        </div>
+                        <div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-xs font-bold uppercase tracking-wider text-warning">Sit-Out Bench Waiver Queue</span>
+                                if currentUser.ID == currentClaim.UserID {
+                                    <span class="badge badge-primary badge-xs font-bold">YOUR PICK!</span>
+                                } else if currentUser.IsAdmin {
+                                    <span class="badge badge-secondary badge-outline badge-xs">Admin Proxy Active</span>
+                                }
+                            </div>
+                            <h3 class="text-lg md:text-xl font-bold">
+                                { currentClaim.UserName } <span class="font-normal text-base-content/70 text-base">is up to claim a replacement { "for" }</span> { currentClaim.EliminatedContestantKnownBy } <span class="text-sm font-normal text-error">(Out Ep { fmt.Sprint(currentClaim.EliminationEpisode) })</span>
+                            </h3>
+                            <p class="text-xs text-base-content/60">
+                                Replacement will join { currentClaim.UserName } &apos;s active roster starting in Episode { fmt.Sprint(currentClaim.EliminationEpisode + 1) }.
+                            </p>
+                        </div>
+                    </div>
+
+                    if len(waiverState.PendingClaims) > 1 {
+                        <div class="flex flex-wrap items-center gap-2 bg-base-200/70 px-3 py-2 rounded-xl self-start lg:self-center">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-base-content/60">Queue:</span>
+                            for i, claim := range waiverState.PendingClaims {
+                                <span class={
+                                    "badge badge-sm gap-1",
+                                    templ.KV("badge-primary font-bold", i == 0),
+                                    templ.KV("badge-ghost", i > 0),
+                                }>
+                                    #{ fmt.Sprint(i + 1) } { claim.UserName } ({ claim.EliminatedContestantKnownBy })
+                                </span>
+                            }
+                        </div>
+                    }
+                </div>
+
+                if waiverState.CanUserClaim(currentUser) {
+                    <div class="pt-3 border-t border-base-200">
+                        <div class="text-xs font-semibold uppercase tracking-wider text-base-content/60 mb-3">
+                            Available Sit-Out Bench Players ({ fmt.Sprint(len(waiverState.AvailableBench)) }) &mdash; Select Replacement:
+                        </div>
+                        <div class="flex flex-wrap gap-3">
+                            for _, c := range waiverState.AvailableBench {
+                                <div class="flex items-center gap-3 bg-base-200/80 border border-base-300 rounded-xl px-3 py-2">
+                                    <div class="avatar">
+                                        <div class="w-10 h-10 rounded-full ring-1 ring-primary/40 overflow-hidden bg-base-300">
+                                            <img src={ c.SmallImageURL() } alt={ c.Name } class="w-full h-full aspect-square object-cover object-top"/>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div class="font-bold text-sm leading-tight">{ c.Name }</div>
+                                        if c.KnownBy != "" && c.KnownBy != c.Name {
+                                            <div class="text-xs text-base-content/60">"{ c.KnownBy }"</div>
+                                        }
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onclick={ openBenchConfirmModal(c.ID) }
+                                        class="btn btn-primary btn-xs ml-1">
+                                        + Claim { c.KnownBy }
+                                    </button>
+
+                                    <dialog id={ fmt.Sprintf("confirm-bench-%d", c.ID) } class="modal modal-bottom sm:modal-middle">
+                                        <div class="modal-box text-left">
+                                            <h3 class="font-bold text-lg">Confirm Sit-Out Bench Claim</h3>
+                                            <div class="flex items-center gap-4 py-4">
+                                                <div class="avatar">
+                                                    <div class="w-16 h-16 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2 overflow-hidden bg-base-300">
+                                                        <img src={ c.SmallImageURL() } alt={ c.Name } class="w-full h-full aspect-square object-cover object-top"/>
+                                                    </div>
+                                                </div>
+                                                <div class="space-y-1">
+                                                    <div class="text-lg font-bold">{ c.Name }</div>
+                                                    <div class="text-sm text-base-content/70">
+                                                        Joining <strong class="text-primary">{ currentClaim.UserName }</strong>'s roster in <strong>Episode { fmt.Sprint(currentClaim.EliminationEpisode + 1) }</strong> (replacing { currentClaim.EliminatedContestantName }).
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="modal-action">
+                                                <form method="dialog">
+                                                    <button class="btn btn-ghost">Cancel</button>
+                                                </form>
+                                                <button
+                                                    type="button"
+                                                    hx-post={ fmt.Sprintf("/bench/claim/%d?season_id=%d&display=%s", c.ID, season.ID, displayMode) }
+                                                    hx-target="main"
+                                                    hx-swap="innerHTML"
+                                                    class="btn btn-primary">
+                                                    Confirm Claim
+                                                </button>
+                                            </div>
+                                        </div>
+                                        <form method="dialog" class="modal-backdrop">
+                                            <button>close</button>
+                                        </form>
+                                    </dialog>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
     }
 }
 

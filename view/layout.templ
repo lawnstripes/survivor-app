@@ -47,47 +47,100 @@ templ Layout(title string, contents templ.Component, appData models.AppData, cur
     </head>
     <body class="min-h-screen bg-base-300 font-sans">
         <header class="navbar bg-base-100 shadow-lg mb-8">
-            <div class="flex-1">
-                <a class="btn btn-ghost text-xl text-primary" href="/">Blue Elm Survivor Challenge</a>
+            <div class="flex-1 min-w-0">
+                <a class="btn btn-ghost text-base sm:text-xl text-primary px-2 sm:px-4 h-auto min-h-0 py-2 text-left leading-tight" href="/">Blue Elm Survivor Challenge</a>
             </div>
-            <div class="navbar-end gap-4">
-                if appData.IsDraftActive {
-                    <a class="btn btn-error btn-sm gap-2 animate-pulse" href="/draft">
-                        <span class="w-2 h-2 rounded-full bg-current"></span>
-                         Draft Room
-                    </a>
-                }
-                else {
-                    <a class="btn btn-sm btn-ghost gap-2" href="/draft">
-                        Draft Room
-                    </a>
-                }
-                if currentUser.IsAdmin {
-                    <a href="/admin/seasons" hx-get="/admin/seasons" hx-target="main" hx-push-url="true" class="btn btn-ghost btn-sm">Admin</a>
-                }
+            <div class="flex-none flex items-center gap-2 md:gap-4">
+                <div class="hidden md:flex items-center gap-4">
+                    if appData.IsDraftActive {
+                        <a class="btn btn-error btn-sm gap-2 animate-pulse" href="/draft">
+                            <span class="w-2 h-2 rounded-full bg-current"></span>
+                             Draft Room
+                        </a>
+                    } else {
+                        <a class="btn btn-sm btn-ghost gap-2" href="/draft">
+                            Draft Room
+                        </a>
+                    }
+                    if currentUser.IsAdmin {
+                        <a href="/admin/seasons" hx-get="/admin/seasons" hx-target="main" hx-push-url="true" class="btn btn-ghost btn-sm">Admin</a>
+                    }
+                </div>
                 if !appData.IsDraftActive {
                     @SeasonSelector(appData.Seasons, appData.CurrentSeason, currentPath)
                 }
-                if currentUser.ID != 0 {
-                    <div class="dropdown dropdown-end">
-                        <label tabindex="0" class="btn btn-ghost btn-circle avatar"> 
-                            <div class="w-10 h-10 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2 overflow-hidden bg-base-300">
-                                <img
-                                    src={ fmt.Sprintf("/static/users/avatars/%s.png", currentUser.Slug) }
-                                    srcset={ fmt.Sprintf("/static/users/avatars/sm/%s.png 400w, /static/users/avatars/%s.png 1024w", currentUser.Slug, currentUser.Slug) }
-                                    sizes="(max-width: 640px) 400px, 1024px"
-                                    alt={ currentUser.Name }
-                                    class="w-full h-full object-cover"
-                                />
+                <div class="hidden md:flex items-center">
+                    if currentUser.ID != 0 {
+                        <div class="dropdown dropdown-end">
+                            <div tabindex="0" role="button" class="btn btn-ghost btn-circle avatar"> 
+                                <div class="w-10 h-10 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2 overflow-hidden bg-base-300">
+                                    <img
+                                        src={ fmt.Sprintf("/static/users/avatars/%s.png", currentUser.Slug) }
+                                        srcset={ fmt.Sprintf("/static/users/avatars/sm/%s.png 400w, /static/users/avatars/%s.png 1024w", currentUser.Slug, currentUser.Slug) }
+                                        sizes="(max-width: 640px) 400px, 1024px"
+                                        alt={ currentUser.Name }
+                                        class="w-full h-full object-cover"
+                                    />
+                                </div>
                             </div>
-                        </label>
-                        <ul tabindex="0" class="menu menu-sm dropdown-content mt-3 z-[1] p-2 shadow bg-base-100 rounded-box w-52">
-                            <li><a href="/logout">Logout</a></li>
-                        </ul>
+                            <ul tabindex="0" class="menu menu-sm dropdown-content mt-3 z-50 p-2 shadow bg-base-100 rounded-box w-52">
+                                <li><a href="/logout">Logout</a></li>
+                            </ul>
+                        </div>
+                    } else {
+                        <a href="/login" hx-get="/login" hx-target="main" hx-push-url="true" class="btn btn-primary btn-sm">Login</a>
+                    }
+                </div>
+                <div class="dropdown dropdown-end md:hidden">
+                    <div tabindex="0" role="button" class="btn btn-ghost btn-square btn-sm" aria-label="Open menu">
+                        <div class="indicator">
+                            if appData.IsDraftActive {
+                                <span class="indicator-item badge badge-error badge-xs animate-pulse"></span>
+                            }
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                            </svg>
+                        </div>
                     </div>
-                } else {
-                    <a href="/login" hx-get="/login" hx-target="main" hx-push-url="true" class="btn btn-primary btn-sm">Login</a>
-                }
+                    <ul tabindex="0" class="menu menu-sm dropdown-content mt-3 z-50 p-2 shadow-lg bg-base-100 rounded-box w-52 gap-1 border border-base-300">
+                        if currentUser.ID != 0 {
+                            <li class="menu-title flex flex-row items-center gap-2 py-2">
+                                <div class="w-6 h-6 rounded-full ring ring-primary ring-offset-base-100 ring-offset-1 overflow-hidden bg-base-300 shrink-0">
+                                    <img
+                                        src={ fmt.Sprintf("/static/users/avatars/%s.png", currentUser.Slug) }
+                                        srcset={ fmt.Sprintf("/static/users/avatars/sm/%s.png 400w, /static/users/avatars/%s.png 1024w", currentUser.Slug, currentUser.Slug) }
+                                        sizes="400px"
+                                        alt={ currentUser.Name }
+                                        class="w-full h-full object-cover"
+                                    />
+                                </div>
+                                <span class="truncate text-base-content">{ currentUser.Name }</span>
+                            </li>
+                        }
+                        <li>
+                            if appData.IsDraftActive {
+                                <a class="text-error font-semibold animate-pulse" href="/draft">
+                                    <span class="w-2 h-2 rounded-full bg-current"></span>
+                                    Draft Room
+                                </a>
+                            } else {
+                                <a href="/draft">Draft Room</a>
+                            }
+                        </li>
+                        if currentUser.IsAdmin {
+                            <li>
+                                <a href="/admin/seasons" hx-get="/admin/seasons" hx-target="main" hx-push-url="true" hx-on:click="document.activeElement?.blur()">Admin</a>
+                            </li>
+                        }
+                        <li class="mt-1">
+                            if currentUser.ID != 0 {
+                                <a href="/logout">Logout</a>
+                            } else {
+                                <a href="/login" hx-get="/login" hx-target="main" hx-push-url="true" class="bg-primary text-primary-content hover:bg-primary/90 font-semibold" hx-on:click="document.activeElement?.blur()">Login</a>
+                            }
+                        </li>
+                    </ul>
+                </div>
             </div>
         </header>
     <main class="w-full mx-auto px-4 md:w-10/12">

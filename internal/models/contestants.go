@@ -14,6 +14,7 @@ type Contestant struct {
 	EliminationEpisode int    `db:"elimination_episode"`
 	AddedEpisode       int    `db:"added_episode"`
 	IsWinner           bool   `db:"is_winner"`
+	MadeJury           bool   `db:"made_jury"`
 	OwnerID            *int   `db:"owner_id"`
 	SeasonID           int    `db:"season_id"`
 	DraftedBy          string `db:"drafted_by"`

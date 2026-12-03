@@ -26,6 +26,7 @@ type Store interface {
 	UpdateSeason(season *models.Season) error
 
 	// Contestant methods
+	GetAllContestants() ([]models.Contestant, error)
 	GetContestantsBySeasonID(seasonID int) ([]models.Contestant, error)
 	GetContestantsByOwnerID(ownerID int) ([]models.Contestant, error)
 	GetContestantByID(id int) (models.Contestant, error)

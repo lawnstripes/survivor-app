@@ -65,6 +65,7 @@ func (h *Handler) Routes() chi.Router {
 
 	// routes
 	r.Get("/", h.HandleHome)
+	r.Get("/leaderboard", h.HandleLeaderboard)
 	r.Get("/user/{slug}", h.HandleUserProfile)
 
 	r.Get("/login", h.HandleLoginGet)

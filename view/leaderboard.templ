@@ -1,0 +1,296 @@
+package view
+
+import (
+	"fmt"
+	"survivor-app/internal/models"
+)
+
+templ sortHeaderBtn(label, viewMode, sortKey, currentSort, tooltip string) {
+	<button
+		type="button"
+		hx-get={ fmt.Sprintf("/leaderboard?view=%s&sort=%s", viewMode, sortKey) }
+		hx-target="main"
+		hx-push-url="true"
+		class={
+			"inline-flex items-center gap-1 whitespace-nowrap hover:text-primary transition-colors cursor-pointer",
+			templ.KV("text-primary font-bold", currentSort == sortKey),
+		}
+		title={ tooltip }>
+		<span>{ label }</span>
+		if currentSort == sortKey {
+			<span class="text-[10px]">▼</span>
+		}
+	</button>
+}
+
+templ leaderboardRankBadge(rank int) {
+	switch rank {
+		case 1:
+			<span class="badge badge-warning font-bold">1</span>
+		case 2:
+			<span class="badge badge-neutral font-bold">2</span>
+		case 3:
+			<span class="badge badge-accent badge-outline font-bold">3</span>
+		default:
+			<span class="text-base-content/60 font-semibold px-2">{ fmt.Sprint(rank) }</span>
+	}
+}
+
+templ leaderboardUserCell(user models.User) {
+	<a
+		href={ templ.URL(fmt.Sprintf("/user/%s", user.Slug)) }
+		hx-get={ fmt.Sprintf("/user/%s", user.Slug) }
+		hx-target="main"
+		hx-push-url="true"
+		class="flex items-center gap-3 group">
+		<div class="avatar">
+			<div class="w-10 h-10 md:w-12 md:h-12 rounded-full ring ring-base-300 group-hover:ring-primary ring-offset-base-100 ring-offset-1 overflow-hidden bg-neutral">
+				if user.ImageURL != "" {
+					<img
+						src={ fmt.Sprintf("/static/users/avatars/%s.png", user.Slug) }
+						srcset={ fmt.Sprintf("/static/users/avatars/sm/%s.png 400w, /static/users/avatars/%s.png 1024w", user.Slug, user.Slug) }
+						sizes="400px"
+						alt={ user.Name }
+						class="w-full h-full aspect-square object-cover object-top"
+					/>
+				}
+			</div>
+		</div>
+		<span class="font-bold text-sm md:text-base group-hover:text-primary transition-colors">{ user.Name }</span>
+	</a>
+}
+
+templ LeaderboardPage(data models.LeaderboardData) {
+	<div class="max-w-6xl mx-auto space-y-6">
+		<div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+			<div>
+				<div class="flex items-center gap-2">
+					<h1 class="text-3xl md:text-4xl font-bold tracking-tight">All-Time Leaderboard</h1>
+					<div class="dropdown dropdown-hover dropdown-bottom">
+						<div tabindex="0" role="button" aria-label="Leaderboard rules" class="btn btn-circle btn-ghost btn-xs text-base-content/60 hover:text-primary border border-base-300">
+							?
+						</div>
+						<div tabindex="0" class="dropdown-content z-50 mt-2 w-72 md:w-96 rounded-box bg-base-100 p-3 shadow-xl border border-base-300 text-xs text-base-content/80 leading-relaxed">
+							if data.View == models.LeaderboardViewBench {
+								<p>
+									<strong class="text-base-content">Sit-Out Bench Stats:</strong> Tracks replacement contestants claimed after Episode 1 across completed seasons.
+									Each pickup falls into one bucket: Wins, FTC (runners-up), Jury Picks, or Pre-Merge Boots.
+									Avg Elim scores Final Tribal Council finishers as one episode past the final boot; Avg Eps Owned measures episodes from pickup through elimination.
+								</p>
+							} else {
+								<p>
+									<strong class="text-base-content">All-Time Rules:</strong> Calculated exclusively from past seasons with a crowned winner.
+									Wins &amp; FTC (runners-up) count a manager&apos;s full roster (including Sit-Out Bench pickups) without double-counting winners in FTC.
+									Jury Picks, Pre-Merge Boots, Ep 1 Boots, and Avg Elim measure originally drafted picks only (with winners &amp; FTC finalists scored one episode past the final boot).
+								</p>
+							}
+						</div>
+					</div>
+				</div>
+				<p class="text-sm md:text-base text-base-content/70 mt-1">
+					{ data.SeasonRangeLabel() }
+				</p>
+			</div>
+
+			<div class="join self-start md:self-auto">
+				<button
+					type="button"
+					class={ "join-item btn btn-sm", templ.KV("btn-primary", data.View == models.LeaderboardViewAll) }
+					hx-get="/leaderboard?view=all"
+					hx-target="main"
+					hx-push-url="true">
+					All-Time
+				</button>
+				<button
+					type="button"
+					class={ "join-item btn btn-sm", templ.KV("btn-primary", data.View == models.LeaderboardViewBench) }
+					hx-get="/leaderboard?view=bench"
+					hx-target="main"
+					hx-push-url="true">
+					🪑 Sit-Out Bench
+				</button>
+			</div>
+		</div>
+
+		if len(data.CompletedSeasons) == 0 {
+			<div class="card bg-base-100 shadow p-8 text-center">
+				<p class="text-lg font-semibold">No completed seasons yet</p>
+				<p class="text-sm text-base-content/70 mt-1">All-time stats appear once a season has a crowned winner.</p>
+			</div>
+		} else {
+			if len(data.Highlights) > 0 {
+				<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+					for _, h := range data.Highlights {
+						<div class="card bg-base-100 shadow border border-base-200">
+							<div class="card-body p-4 gap-1">
+								<div class="flex items-center justify-between text-xs uppercase tracking-wider text-base-content/60 font-semibold">
+									<span>{ h.Label }</span>
+									<span class="text-base">{ h.Icon }</span>
+								</div>
+								<div class="text-xl md:text-2xl font-bold text-primary leading-tight">{ h.Value }</div>
+								<div class="text-sm font-semibold truncate">{ h.Winners }</div>
+								<div class="text-xs text-base-content/60">{ h.Subtext }</div>
+							</div>
+						</div>
+					}
+				</div>
+			}
+
+			if data.View == models.LeaderboardViewBench {
+				@LeaderboardBenchTable(data)
+			} else {
+				@LeaderboardAllTimeTable(data)
+			}
+		}
+	</div>
+}
+
+templ LeaderboardAllTimeTable(data models.LeaderboardData) {
+	<div class="overflow-x-auto bg-base-100 rounded-box shadow">
+		<table class="table table-zebra table-sm md:table-md w-full">
+			<thead>
+				<tr>
+					<th class="w-12 text-center">#</th>
+					<th>Player</th>
+					<th class="text-center">
+						@sortHeaderBtn("Wins 👑", models.LeaderboardViewAll, "wins", data.SortBy, "Season winners owned (drafted + bench)")
+					</th>
+					<th class="text-center">
+						@sortHeaderBtn("FTC", models.LeaderboardViewAll, "ftc", data.SortBy, "Final Tribal Council runners-up (excludes winners)")
+					</th>
+					<th class="text-center">
+						@sortHeaderBtn("Jury Picks", models.LeaderboardViewAll, "jury", data.SortBy, "Drafted picks who sat on the jury (excludes FTC/winners)")
+					</th>
+					<th class="text-center">
+						@sortHeaderBtn("Pre-Merge Boots", models.LeaderboardViewAll, "pre_merge", data.SortBy, "Drafted picks eliminated before the jury")
+					</th>
+					<th class="text-center">
+						@sortHeaderBtn("Ep 1 Boots", models.LeaderboardViewAll, "ep1", data.SortBy, "Drafted picks voted out in Episode 1")
+					</th>
+					<th class="text-center">
+						@sortHeaderBtn("Avg Elim", models.LeaderboardViewAll, "avg_elim", data.SortBy, "Average elimination episode of drafted picks")
+					</th>
+				</tr>
+			</thead>
+			<tbody>
+				for _, row := range data.Rows {
+					<tr>
+						<td class="text-center">
+							@leaderboardRankBadge(row.Rank)
+						</td>
+						<td>
+							@leaderboardUserCell(row.User)
+						</td>
+						<td class="text-center">
+							if row.SeasonWins > 0 {
+								<span class="font-bold text-warning text-base">{ fmt.Sprint(row.SeasonWins) }</span>
+							} else {
+								<span class="text-base-content/40">0</span>
+							}
+						</td>
+						<td class="text-center font-semibold">{ fmt.Sprint(row.FTCAppearances) }</td>
+						<td class="text-center">
+							if row.DraftedJury > 0 {
+								<span class="font-semibold text-info">{ fmt.Sprint(row.DraftedJury) }</span>
+							} else {
+								<span class="text-base-content/40">0</span>
+							}
+						</td>
+						<td class="text-center text-base-content/80">{ fmt.Sprint(row.DraftedPreMerge) }</td>
+						<td class="text-center">
+							if row.DraftedEp1Boots > 0 {
+								<span class="badge badge-error badge-outline badge-sm font-semibold">{ fmt.Sprint(row.DraftedEp1Boots) }</span>
+							} else {
+								<span class="text-base-content/40">0</span>
+							}
+						</td>
+						<td class="text-center">
+							if row.DraftedTotal > 0 {
+								<span class="font-semibold">Ep { fmt.Sprintf("%.1f", row.DraftedAvgElimEp) }</span>
+							} else {
+								<span class="text-base-content/40">—</span>
+							}
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+}
+
+templ LeaderboardBenchTable(data models.LeaderboardData) {
+	<div class="overflow-x-auto bg-base-100 rounded-box shadow">
+		<table class="table table-zebra table-sm md:table-md w-full">
+			<thead>
+				<tr>
+					<th class="w-12 text-center">#</th>
+					<th>Player</th>
+					<th class="text-center">
+						@sortHeaderBtn("Claims 🪑", models.LeaderboardViewBench, "bench_claims", data.SortBy, "Total Sit-Out Bench pickups")
+					</th>
+					<th class="text-center">
+						@sortHeaderBtn("Wins 👑", models.LeaderboardViewBench, "bench_wins", data.SortBy, "Bench pickups who won the season")
+					</th>
+					<th class="text-center">
+						@sortHeaderBtn("FTC", models.LeaderboardViewBench, "bench_ftc", data.SortBy, "Bench pickups who finished as FTC runners-up")
+					</th>
+					<th class="text-center">
+						@sortHeaderBtn("Jury Picks", models.LeaderboardViewBench, "bench_jury", data.SortBy, "Bench pickups who sat on the jury")
+					</th>
+					<th class="text-center">
+						@sortHeaderBtn("Pre-Merge Boots", models.LeaderboardViewBench, "bench_pre_merge", data.SortBy, "Bench pickups eliminated before the jury")
+					</th>
+					<th class="text-center">
+						@sortHeaderBtn("Avg Elim", models.LeaderboardViewBench, "bench_avg_elim", data.SortBy, "Average elimination episode of bench pickups")
+					</th>
+					<th class="text-center">
+						@sortHeaderBtn("Avg Eps Owned", models.LeaderboardViewBench, "bench_avg_owned", data.SortBy, "Average episodes on roster after being claimed")
+					</th>
+				</tr>
+			</thead>
+			<tbody>
+				for _, row := range data.Rows {
+					<tr>
+						<td class="text-center">
+							@leaderboardRankBadge(row.Rank)
+						</td>
+						<td>
+							@leaderboardUserCell(row.User)
+						</td>
+						<td class="text-center font-semibold">{ fmt.Sprint(row.BenchClaims) }</td>
+						<td class="text-center">
+							if row.BenchWins > 0 {
+								<span class="font-bold text-warning text-base">{ fmt.Sprint(row.BenchWins) }</span>
+							} else {
+								<span class="text-base-content/40">0</span>
+							}
+						</td>
+						<td class="text-center font-semibold">{ fmt.Sprint(row.BenchFTC) }</td>
+						<td class="text-center">
+							if row.BenchJury > 0 {
+								<span class="font-semibold text-info">{ fmt.Sprint(row.BenchJury) }</span>
+							} else {
+								<span class="text-base-content/40">0</span>
+							}
+						</td>
+						<td class="text-center text-base-content/80">{ fmt.Sprint(row.BenchPreMerge) }</td>
+						<td class="text-center">
+							if row.BenchClaims > 0 {
+								<span class="font-semibold">Ep { fmt.Sprintf("%.1f", row.BenchAvgElimEp) }</span>
+							} else {
+								<span class="text-base-content/40">—</span>
+							}
+						</td>
+						<td class="text-center">
+							if row.BenchClaims > 0 {
+								<span class="font-medium">{ fmt.Sprintf("%.1f", row.BenchAvgEpsOwned) }</span>
+							} else {
+								<span class="text-base-content/40">—</span>
+							}
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	</div>
+}

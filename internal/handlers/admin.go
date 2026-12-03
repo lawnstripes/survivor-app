@@ -332,6 +332,11 @@ func (h *Handler) HandleAdminContestantEliminate(w http.ResponseWriter, r *http.
 	}
 
 	contestant.EliminationEpisode = elimEp
+	if elimEp <= 0 {
+		contestant.MadeJury = false
+	} else {
+		contestant.MadeJury = r.FormValue("made_jury") == "on"
+	}
 	if err := h.Store.UpdateContestant(&contestant); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -389,6 +394,7 @@ func (h *Handler) HandleAdminContestantUpdate(w http.ResponseWriter, r *http.Req
 	elimEp, _ := strconv.Atoi(r.FormValue("elimination_episode"))
 	addedEp, _ := strconv.Atoi(r.FormValue("added_episode"))
 	isWinner := r.FormValue("is_winner") == "on"
+	madeJury := r.FormValue("made_jury") == "on"
 
 	existing, _ := h.Store.GetContestantByID(id)
 	ownerID := ptrAtoi(r.FormValue("owner_id"))
@@ -400,6 +406,7 @@ func (h *Handler) HandleAdminContestantUpdate(w http.ResponseWriter, r *http.Req
 		EliminationEpisode: elimEp,
 		AddedEpisode:       addedEp,
 		IsWinner:           isWinner,
+		MadeJury:           madeJury,
 		OwnerID:            ownerID,
 	})
 	if err != nil {

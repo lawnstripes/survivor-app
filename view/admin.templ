@@ -280,10 +280,13 @@ templ AdminContestantRow(contestant models.Contestant, totalEpisodes int, defaul
 		<td>{ contestant.DraftedBy }</td>
 		<td>
 			if contestant.EliminationEpisode > 0 {
-				<div class="flex items-center gap-1.5">
+				<div class="flex flex-wrap items-center gap-1.5">
 					<span class="badge badge-error badge-outline badge-sm font-semibold">
 						Out: Ep { fmt.Sprint(contestant.EliminationEpisode) }
 					</span>
+					if contestant.MadeJury {
+						<span class="badge badge-info badge-outline badge-sm font-semibold">Jury</span>
+					}
 					<button
 						type="button"
 						hx-post={ fmt.Sprintf("/admin/contestants/%d/eliminate", contestant.ID) }
@@ -300,20 +303,26 @@ templ AdminContestantRow(contestant models.Contestant, totalEpisodes int, defaul
 					hx-post={ fmt.Sprintf("/admin/contestants/%d/eliminate", contestant.ID) }
 					hx-target={ fmt.Sprintf("#contestant-row-%d", contestant.ID) }
 					hx-swap="outerHTML"
-					class="join">
-					<select name="elimination_episode" class="select select-bordered select-xs join-item">
-						for ep := 1; ep <= totalEpisodes; ep++ {
-							<option value={ fmt.Sprint(ep) } selected?={ ep == defaultEpisode }>
-								Ep { fmt.Sprint(ep) }
-							</option>
-						}
-					</select>
-					<button
-						type="submit"
-						class="btn btn-error btn-outline btn-xs join-item"
-						title="Snuff Torch (Vote Out)">
-						🔥
-					</button>
+					class="flex items-center gap-2">
+					<div class="join">
+						<select name="elimination_episode" class="select select-bordered select-xs join-item">
+							for ep := 1; ep <= totalEpisodes; ep++ {
+								<option value={ fmt.Sprint(ep) } selected?={ ep == defaultEpisode }>
+									Ep { fmt.Sprint(ep) }
+								</option>
+							}
+						</select>
+						<button
+							type="submit"
+							class="btn btn-error btn-outline btn-xs join-item"
+							title="Snuff Torch (Vote Out)">
+							🔥
+						</button>
+					</div>
+					<label class="label cursor-pointer gap-1 py-0" title="Made Jury">
+						<input type="checkbox" name="made_jury" class="checkbox checkbox-info checkbox-xs"/>
+						<span class="label-text text-xs">Jury</span>
+					</label>
 				</form>
 			}
 		</td>
@@ -377,10 +386,14 @@ templ AdminContestantEditForm(contestant models.Contestant, users []models.User)
 						}
 					</select>
 				</div>
-				<div class="form-control">
+				<div class="flex items-center gap-4">
 					<label class="label cursor-pointer gap-2">
 						<span class="label-text">Winner</span>
 						<input type="checkbox" name="is_winner" class="checkbox checkbox-warning" checked?={ contestant.IsWinner }/>
+					</label>
+					<label class="label cursor-pointer gap-2">
+						<span class="label-text">Jury</span>
+						<input type="checkbox" name="made_jury" class="checkbox checkbox-info" checked?={ contestant.MadeJury }/>
 					</label>
 				</div>
 				<div class="join self-end justify-self-end md:col-span-4">

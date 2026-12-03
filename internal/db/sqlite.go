@@ -105,6 +105,17 @@ func (s *SqliteStore) UpdateSeason(season *models.Season) error {
 	return err
 }
 
+func (s *SqliteStore) GetAllContestants() ([]models.Contestant, error) {
+	var contestants []models.Contestant
+	query := `
+		SELECT c.*, COALESCE(u.name, '') as drafted_by
+		FROM contestants c
+		LEFT JOIN users u ON c.owner_id = u.id
+		ORDER BY c.season_id, c.name
+	`
+	return contestants, s.db.Select(&contestants, query)
+}
+
 func (s *SqliteStore) GetContestantsBySeasonID(seasonID int) ([]models.Contestant, error) {
 	var contestants []models.Contestant
 	query := `
@@ -142,10 +153,10 @@ func (s *SqliteStore) CreateContestant(c *models.Contestant) error {
 func (s *SqliteStore) UpdateContestant(c *models.Contestant) error {
 	query := `
 		UPDATE contestants 
-		SET name=?, known_by=?, image_url=?, elimination_episode=?, added_episode=?, is_winner=?, owner_id=?
+		SET name=?, known_by=?, image_url=?, elimination_episode=?, added_episode=?, is_winner=?, made_jury=?, owner_id=?
 		WHERE id=?
 	`
-	_, err := s.db.Exec(query, c.Name, c.KnownBy, c.ImageURL, c.EliminationEpisode, c.AddedEpisode, c.IsWinner, c.OwnerID, c.ID)
+	_, err := s.db.Exec(query, c.Name, c.KnownBy, c.ImageURL, c.EliminationEpisode, c.AddedEpisode, c.IsWinner, c.MadeJury, c.OwnerID, c.ID)
 	return err
 }
 
